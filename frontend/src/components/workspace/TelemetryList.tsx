@@ -28,11 +28,10 @@ export function TelemetryList({
   onFilterClass,
   className,
 }: TelemetryListProps) {
-  // Class breakdown map
   const classBreakdown = useMemo(() => {
     const counts: Record<string, number> = {};
-    details.forEach((d) => {
-      counts[d.class_name] = (counts[d.class_name] || 0) + 1;
+    details.forEach((detail) => {
+      counts[detail.class_name] = (counts[detail.class_name] || 0) + 1;
     });
     return counts;
   }, [details]);
@@ -40,15 +39,14 @@ export function TelemetryList({
   const uniqueClasses = useMemo(() => Object.keys(classBreakdown), [classBreakdown]);
 
   const criticalCount = useMemo(
-    () => details.filter((d) => d.confidence >= 0.7).length,
+    () => details.filter((detail) => detail.confidence >= 0.7).length,
     [details]
   );
   const minorCount = useMemo(
-    () => details.filter((d) => d.confidence < 0.7).length,
+    () => details.filter((detail) => detail.confidence < 0.7).length,
     [details]
   );
 
-  // Filtered details
   const filteredDetailsWithIndex = useMemo(() => {
     return details
       .map((detail, originalIndex) => ({ detail, originalIndex }))
@@ -60,16 +58,20 @@ export function TelemetryList({
 
   if (details.length === 0) {
     return (
-      <div className={cn('p-6 rounded-md border border-emerald-900/50 bg-emerald-950/20 text-center space-y-3', className)}>
-        <div className="w-10 h-10 rounded-full bg-emerald-900/40 border border-emerald-700/50 flex items-center justify-center mx-auto text-emerald-400">
-          <ShieldCheck className="w-6 h-6" />
+      <div
+        className={cn(
+          'rounded-xl border border-success-border bg-success-soft p-6 text-center',
+          className
+        )}
+      >
+        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-success-border bg-surface text-success">
+          <ShieldCheck className="h-5 w-5" />
         </div>
-        <div className="space-y-1">
-          <h4 className="text-sm font-semibold text-emerald-200">
-            No Structural Damage Detected
-          </h4>
-          <p className="text-xs text-emerald-400/80 max-w-xs mx-auto leading-relaxed">
-            Neural inspection pass complete. No structural anomalies met or exceeded the 0.40 confidence threshold.
+        <div className="mt-3 space-y-1">
+          <h4 className="text-sm font-semibold text-success">No structural damage detected</h4>
+          <p className="mx-auto max-w-xs text-xs leading-5 text-ink-muted">
+            Neural inspection pass complete. No structural anomalies met or exceeded the 0.40
+            confidence threshold.
           </p>
         </div>
       </div>
@@ -77,83 +79,83 @@ export function TelemetryList({
   }
 
   return (
-    <div className={cn('space-y-4', className)}>
-      {/* Metric Summary Cards */}
-      <div className="grid grid-cols-2 gap-3">
+    <div className={cn('space-y-5', className)}>
+      <div className="grid grid-cols-2 divide-x divide-line overflow-hidden rounded-xl border border-line bg-surface-sunken">
         <MetricCard
-          label="Critical Severity"
+          label="Critical"
           value={criticalCount}
           subtext="Conf ≥ 70%"
           variant={criticalCount > 0 ? 'critical' : 'default'}
-          icon={<AlertTriangle className="w-4 h-4 text-red-400" />}
+          icon={<AlertTriangle className="h-4 w-4" />}
         />
         <MetricCard
-          label="Minor Severity"
+          label="Minor"
           value={minorCount}
           subtext="Conf < 70%"
           variant={minorCount > 0 ? 'minor' : 'default'}
-          icon={<CheckCircle2 className="w-4 h-4 text-amber-400" />}
+          icon={<CheckCircle2 className="h-4 w-4" />}
         />
       </div>
 
-      {/* Class Filter Control Bar */}
       {uniqueClasses.length > 1 && (
-        <div className="space-y-1.5">
-          <span className="text-[11px] font-mono text-zinc-400 uppercase tracking-wider">
-            Filter Damage Type
+        <div className="space-y-2">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+            Filter damage type
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
             <button
+              type="button"
               onClick={() => onFilterClass(null)}
               className={cn(
-                'px-2.5 py-1 rounded text-xs font-mono transition-colors border',
+                'rounded-full border px-2.5 py-1 font-mono text-[10px] transition-colors',
                 activeClassFilter === null
-                  ? 'bg-zinc-800 text-zinc-100 border-zinc-600 font-semibold'
-                  : 'bg-zinc-900/60 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                  ? 'border-accent bg-accent-soft text-accent'
+                  : 'border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink'
               )}
             >
               ALL ({totalIssues})
             </button>
-            {uniqueClasses.map((cls) => (
+            {uniqueClasses.map((className) => (
               <button
-                key={cls}
-                onClick={() => onFilterClass(cls)}
+                key={className}
+                type="button"
+                onClick={() => onFilterClass(className)}
                 className={cn(
-                  'px-2.5 py-1 rounded text-xs font-mono uppercase transition-colors border',
-                  activeClassFilter?.toLowerCase() === cls.toLowerCase()
-                    ? 'bg-zinc-800 text-zinc-100 border-zinc-600 font-semibold'
-                    : 'bg-zinc-900/60 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                  'rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase transition-colors',
+                  activeClassFilter?.toLowerCase() === className.toLowerCase()
+                    ? 'border-accent bg-accent-soft text-accent'
+                    : 'border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink'
                 )}
               >
-                {cls} ({classBreakdown[cls]})
+                {className} ({classBreakdown[className]})
               </button>
             ))}
           </div>
         </div>
       )}
 
-      {/* Detections Breakdown List */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-mono text-zinc-400 uppercase tracking-wider">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
             Detections ({filteredDetailsWithIndex.length})
           </span>
           {activeClassFilter && (
             <button
+              type="button"
               onClick={() => onFilterClass(null)}
-              className="text-[11px] font-mono text-blue-400 hover:underline"
+              className="text-[11px] font-medium text-accent hover:underline"
             >
-              Clear Filter
+              Clear filter
             </button>
           )}
         </div>
 
         {filteredDetailsWithIndex.length === 0 ? (
-          <div className="p-6 rounded border border-zinc-800 bg-zinc-900/40 text-center text-xs text-zinc-500 font-mono">
+          <div className="rounded-xl border border-line bg-surface-sunken p-6 text-center font-mono text-xs text-ink-subtle">
             No detections match the selected filter.
           </div>
         ) : (
-          <div className="space-y-2 max-h-[40vh] overflow-y-auto pr-1">
+          <div className="max-h-[42vh] divide-y divide-line overflow-y-auto rounded-xl border border-line bg-surface">
             {filteredDetailsWithIndex.map(({ detail, originalIndex }) => (
               <TelemetryRow
                 key={originalIndex}
@@ -161,9 +163,7 @@ export function TelemetryList({
                 index={originalIndex}
                 isSelected={selectedIndex === originalIndex}
                 isHovered={hoveredIndex === originalIndex}
-                onSelect={(idx) =>
-                  onSelectAnomaly(selectedIndex === idx ? null : idx)
-                }
+                onSelect={(index) => onSelectAnomaly(selectedIndex === index ? null : index)}
                 onHover={onHoverAnomaly}
               />
             ))}

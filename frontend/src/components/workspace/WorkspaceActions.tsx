@@ -18,36 +18,43 @@ export function WorkspaceActions({
 }: WorkspaceActionsProps) {
   return (
     <div className={className}>
-      <div className="grid grid-cols-2 gap-3 mb-3">
+      <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+        Export & reset
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
         <Button
+          type="button"
           variant="outline"
           size="sm"
           onClick={() => exportToTextReport(data, fileName)}
-          className="w-full justify-center text-xs font-mono uppercase"
+          className="w-full justify-center"
         >
-          <FileDown className="w-4 h-4" />
-          Text Report
+          <FileDown className="h-3.5 w-3.5" />
+          Text report
         </Button>
 
         <Button
+          type="button"
           variant="outline"
           size="sm"
           onClick={() => exportToJson(data, fileName)}
-          className="w-full justify-center text-xs font-mono uppercase"
+          className="w-full justify-center"
         >
-          <FileJson className="w-4 h-4" />
+          <FileJson className="h-3.5 w-3.5" />
           Export JSON
         </Button>
       </div>
 
       <Button
+        type="button"
         variant="secondary"
         size="md"
         onClick={onReset}
-        className="w-full justify-center text-xs font-mono uppercase"
+        className="mt-2 w-full justify-center"
       >
-        <RefreshCw className="w-4 h-4" />
-        New Inspection Scan
+        <RefreshCw className="h-3.5 w-3.5" />
+        New inspection scan
       </Button>
     </div>
   );

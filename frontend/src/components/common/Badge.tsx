@@ -7,26 +7,19 @@ export interface BadgeProps {
   className?: string;
 }
 
-export function Badge({
-  children,
-  variant = 'default',
-  className,
-}: BadgeProps) {
+export function Badge({ children, variant = 'default', className }: BadgeProps) {
   const variantStyles = {
-    default: 'bg-zinc-800 text-zinc-300 border-zinc-700',
-    critical:
-      'bg-[var(--color-severity-critical-bg)] text-[var(--color-severity-critical-text)] border-[var(--color-severity-critical-border)]',
-    minor:
-      'bg-[var(--color-severity-minor-bg)] text-[var(--color-severity-minor-text)] border-[var(--color-severity-minor-border)]',
-    online:
-      'bg-[var(--color-status-online-bg)] text-[var(--color-status-online-text)] border-emerald-900/50',
-    mono: 'bg-zinc-900 text-zinc-400 border-zinc-800 font-mono text-[11px]',
+    default: 'border-line bg-surface-sunken text-ink-muted',
+    critical: 'border-danger-border bg-danger-soft text-danger',
+    minor: 'border-warning-border bg-warning-soft text-warning',
+    online: 'border-success-border bg-success-soft text-success',
+    mono: 'border-line bg-surface-sunken font-mono text-[10px] text-ink-muted',
   };
 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-medium border transition-colors',
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
         variantStyles[variant],
         className
       )}

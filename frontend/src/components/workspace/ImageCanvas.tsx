@@ -20,6 +20,12 @@ export interface ImageCanvasProps {
   className?: string;
 }
 
+const viewModes: Array<{ id: ViewMode; label: string }> = [
+  { id: 'annotated', label: 'Annotated' },
+  { id: 'raw', label: 'Original' },
+  { id: 'svg_overlay', label: 'Vector' },
+];
+
 export function ImageCanvas({
   previewUrl,
   annotatedBase64,
@@ -54,66 +60,53 @@ export function ImageCanvas({
     return () => clearInterval(timer);
   }, [isAnalyzing]);
 
-  const handleImageLoad = (e: SyntheticEvent<HTMLImageElement>) => {
-    const img = e.currentTarget;
+  const handleImageLoad = (event: SyntheticEvent<HTMLImageElement>) => {
+    const image = event.currentTarget;
     setNaturalDimensions({
-      width: img.naturalWidth,
-      height: img.naturalHeight,
+      width: image.naturalWidth,
+      height: image.naturalHeight,
     });
   };
 
   const hasDetections = detections.length > 0;
 
   return (
-    <div className={cn('space-y-2.5', className)}>
-      {/* View Mode Segmented Control Header */}
-      {annotatedBase64 && (
-        <div className="flex items-center justify-between px-0.5">
-          <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium">
-            Viewport Projection
-          </span>
-
-          {/* Segmented Control Track */}
-          <div className="bg-zinc-900 border border-zinc-800 p-0.5 rounded-md flex items-center gap-0.5">
-            <button
-              onClick={() => onViewModeChange('annotated')}
-              className={cn(
-                'px-3 py-1 text-xs font-mono uppercase rounded-md transition-all cursor-pointer',
-                viewMode === 'annotated'
-                  ? 'bg-zinc-800 text-zinc-100 font-semibold shadow-xs'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              )}
-            >
-              Analysed
-            </button>
-            <button
-              onClick={() => onViewModeChange('raw')}
-              className={cn(
-                'px-3 py-1 text-xs font-mono uppercase rounded-md transition-all cursor-pointer',
-                viewMode === 'raw'
-                  ? 'bg-zinc-800 text-zinc-100 font-semibold shadow-xs'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              )}
-            >
-              Original
-            </button>
-            <button
-              onClick={() => onViewModeChange('svg_overlay')}
-              className={cn(
-                'px-3 py-1 text-xs font-mono uppercase rounded-md transition-all cursor-pointer',
-                viewMode === 'svg_overlay'
-                  ? 'bg-zinc-800 text-zinc-100 font-semibold shadow-xs'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              )}
-            >
-              Vector
-            </button>
-          </div>
+    <div className={cn('space-y-3', className)}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
+            Viewport
+          </p>
+          <p className="mt-1 text-sm font-medium text-ink">Inspection image</p>
         </div>
-      )}
 
-      {/* Main Inspection Viewport Frame */}
-      <div className="relative rounded-md overflow-hidden border border-zinc-800 bg-zinc-950 flex items-center justify-center min-h-[320px]">
+        {annotatedBase64 && (
+          <div
+            className="inline-flex w-fit items-center gap-1 rounded-lg border border-line bg-surface-sunken p-1"
+            role="group"
+            aria-label="Image view mode"
+          >
+            {viewModes.map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => onViewModeChange(mode.id)}
+                aria-pressed={viewMode === mode.id}
+                className={cn(
+                  'rounded-md px-3 py-1.5 text-[11px] font-medium transition-colors',
+                  viewMode === mode.id
+                    ? 'bg-surface text-ink shadow-sm'
+                    : 'text-ink-muted hover:text-ink'
+                )}
+              >
+                {mode.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="relative flex min-h-[320px] items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface-sunken sm:min-h-[420px]">
         <AnimatePresence mode="wait">
           {viewMode === 'annotated' && annotatedBase64 ? (
             <motion.img
@@ -123,11 +116,11 @@ export function ImageCanvas({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
               src={`data:image/jpeg;base64,${annotatedBase64}`}
-              alt="Annotated Inspection Telemetry"
-              className="w-full h-auto max-h-[72vh] object-contain block"
+              alt="Annotated inspection result"
+              className="block h-auto max-h-[72vh] w-full object-contain"
             />
           ) : (
-            <div className="relative w-full h-full flex items-center justify-center">
+            <div className="relative flex h-full w-full items-center justify-center">
               <motion.img
                 key="raw"
                 initial={{ opacity: 0 }}
@@ -136,11 +129,10 @@ export function ImageCanvas({
                 transition={{ duration: 0.15 }}
                 src={previewUrl}
                 onLoad={handleImageLoad}
-                alt="Container Raw Preview"
-                className="w-full h-auto max-h-[72vh] object-contain block"
+                alt="Original container preview"
+                className="block h-auto max-h-[72vh] w-full object-contain"
               />
 
-              {/* Scalable SVG Bounding Box Layer */}
               {viewMode === 'svg_overlay' && hasDetections && (
                 <BoundingBoxOverlay
                   detections={detections}
@@ -156,10 +148,9 @@ export function ImageCanvas({
           )}
         </AnimatePresence>
 
-        {/* Neural Scanning Overlay */}
         {isAnalyzing && (
           <div
-            className="absolute inset-0 bg-zinc-950/75 backdrop-blur-[2px] flex flex-col items-center justify-center overflow-hidden z-20"
+            className="absolute inset-0 z-20 flex flex-col items-center justify-center overflow-hidden bg-canvas/80 backdrop-blur-[2px]"
             aria-live="polite"
             aria-busy="true"
           >
@@ -167,23 +158,38 @@ export function ImageCanvas({
               initial={{ top: '-5%' }}
               animate={{ top: '105%' }}
               transition={{ duration: 1.6, repeat: Infinity, ease: 'linear' }}
-              className="absolute left-0 w-full h-0.5 bg-blue-500 shadow-[0_0_12px_rgba(59,130,246,0.8)] z-10"
+              className="absolute left-0 z-10 h-px w-full bg-accent"
             />
 
-            <div className="relative z-20 flex flex-col items-center p-5 bg-zinc-900 border border-zinc-800 rounded-md shadow-xl">
-              <Loader2 className="w-8 h-8 text-blue-400 animate-spin mb-2.5" />
-              <p className="text-zinc-200 font-mono text-xs tracking-widest uppercase">
-                Neural Scan in Progress...
+            <div className="relative z-20 flex flex-col items-center rounded-xl border border-line bg-surface px-6 py-5 shadow-[var(--shadow-popover)]">
+              <Loader2 className="mb-3 h-7 w-7 animate-spin text-accent" />
+              <p className="font-mono text-xs uppercase tracking-[0.16em] text-ink">
+                Running inference
               </p>
-              <span className="text-[11px] font-mono text-blue-400 font-semibold mt-1">
+              <span className="mt-1 font-mono text-[11px] font-medium text-accent">
                 {(elapsedMs / 1000).toFixed(1)}s elapsed
               </span>
-              <span className="text-[10px] font-mono text-zinc-400 mt-0.5">
-                YOLOv5 ONNX Runtime Engine
+              <span className="mt-0.5 font-mono text-[10px] text-ink-subtle">
+                YOLOv5 · ONNX Runtime
               </span>
             </div>
           </div>
         )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-ink-subtle">
+        <span>
+          {viewMode === 'annotated'
+            ? 'Annotated output'
+            : viewMode === 'svg_overlay'
+              ? 'Vector overlay'
+              : 'Source image'}
+        </span>
+        <span>
+          {naturalDimensions.width > 0
+            ? `${naturalDimensions.width} × ${naturalDimensions.height}px`
+            : 'Single image inspection'}
+        </span>
       </div>
     </div>
   );

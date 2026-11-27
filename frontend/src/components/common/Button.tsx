@@ -16,35 +16,30 @@ export function Button({
   ...props
 }: ButtonProps) {
   const baseStyles =
-    'inline-flex items-center justify-center font-medium rounded transition-all focus-visible:outline-none disabled:opacity-50 disabled:pointer-events-none cursor-pointer';
+    'inline-flex items-center justify-center rounded-lg border font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50';
 
   const sizeStyles = {
-    sm: 'px-3 py-1.5 text-xs gap-1.5',
-    md: 'px-4 py-2 text-sm gap-2',
-    lg: 'px-6 py-3 text-base gap-2.5 font-semibold',
+    sm: 'h-8 gap-1.5 px-3 text-xs',
+    md: 'h-10 gap-2 px-4 text-sm',
+    lg: 'h-11 gap-2 px-5 text-sm',
   };
 
   const variantStyles = {
     primary:
-      'bg-zinc-100 text-zinc-950 hover:bg-white active:bg-zinc-200 border border-transparent shadow-sm',
+      'border-accent bg-accent text-accent-contrast hover:border-accent-strong hover:bg-accent-strong',
     secondary:
-      'bg-zinc-800 text-zinc-100 hover:bg-zinc-700 active:bg-zinc-800 border border-zinc-700',
+      'border-line bg-surface-raised text-ink hover:border-line-strong hover:bg-surface-sunken',
     outline:
-      'bg-transparent text-zinc-300 hover:text-zinc-100 hover:bg-zinc-900 border border-zinc-800 hover:border-zinc-700',
+      'border-line bg-transparent text-ink-muted hover:border-line-strong hover:bg-surface-sunken hover:text-ink',
     ghost:
-      'bg-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60 border border-transparent',
+      'border-transparent bg-transparent text-ink-muted hover:bg-surface-sunken hover:text-ink',
     danger:
-      'bg-red-950/80 text-red-300 hover:bg-red-900 border border-red-900/60 active:bg-red-950',
+      'border-danger-border bg-danger-soft text-danger hover:border-danger hover:bg-danger-soft',
   };
 
   return (
     <button
-      className={cn(
-        baseStyles,
-        sizeStyles[size],
-        variantStyles[variant],
-        className
-      )}
+      className={cn(baseStyles, sizeStyles[size], variantStyles[variant], className)}
       disabled={disabled}
       {...props}
     >

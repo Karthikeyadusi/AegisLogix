@@ -1,22 +1,20 @@
 export function Footer() {
   return (
-    <footer className="border-t border-zinc-800 py-3 bg-zinc-950/80 mt-auto">
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono text-zinc-400">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-zinc-300">AegisLogix v2.0.0</span>
-          <span>·</span>
+    <footer className="border-t border-line px-4 py-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-2 text-[11px] text-ink-subtle sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono">
+          <span className="font-medium text-ink-muted">AegisLogix v2.0.0</span>
+          <span aria-hidden="true">·</span>
           <span>YOLOv5</span>
-          <span>·</span>
+          <span aria-hidden="true">·</span>
           <span>ONNX Runtime</span>
-          <span>·</span>
+          <span aria-hidden="true">·</span>
           <span>FastAPI</span>
-          <span>·</span>
+          <span aria-hidden="true">·</span>
           <span>React</span>
         </div>
 
-        <div className="text-zinc-400 text-[11px]">
-          Industrial Inspection Engine
-        </div>
+        <div className="text-[10px] uppercase tracking-[0.14em]">Industrial inspection engine</div>
       </div>
     </footer>
   );

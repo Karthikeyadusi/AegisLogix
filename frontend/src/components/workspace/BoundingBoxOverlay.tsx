@@ -51,7 +51,7 @@ export function BoundingBoxOverlay({
     return (
       <svg
         ref={svgRef}
-        className="absolute inset-0 w-full h-full pointer-events-none z-10"
+        className="pointer-events-none absolute inset-0 z-10 h-full w-full"
       />
     );
   }
@@ -68,13 +68,11 @@ export function BoundingBoxOverlay({
   let offset_y = 0;
 
   if (AR_img > AR_cnt) {
-    // Width-constrained letterboxing
     rendered_w = C_w;
     rendered_h = C_w / AR_img;
     offset_x = 0;
     offset_y = (C_h - rendered_h) / 2;
   } else {
-    // Height-constrained pillarboxing
     rendered_h = C_h;
     rendered_w = C_h * AR_img;
     offset_y = 0;
@@ -86,13 +84,12 @@ export function BoundingBoxOverlay({
   return (
     <svg
       ref={svgRef}
-      className="absolute inset-0 w-full h-full pointer-events-none z-10"
-      aria-label="Detection Bounding Boxes Vector Overlay"
+      className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+      aria-label="Detection bounding boxes vector overlay"
     >
       {detections.map((detail, idx) => {
         const [x1, y1, x2, y2] = detail.bbox;
 
-        // Calculate exact pixel position on container canvas
         const rx1 = offset_x + (x1 / naturalWidth) * rendered_w;
         const ry1 = offset_y + (y1 / naturalHeight) * rendered_h;
         const rw = Math.max(0, ((x2 - x1) / naturalWidth) * rendered_w);
@@ -105,8 +102,8 @@ export function BoundingBoxOverlay({
         const isDimmed = isAnyActive && !isHighlighted;
 
         const isCritical = detail.confidence >= 0.7;
-        const strokeColor = isCritical ? '#f87171' : '#fbbf24'; // Red-400 vs Amber-400
-        const fillColor = isCritical ? 'rgba(239, 68, 68, 0.18)' : 'rgba(245, 158, 11, 0.18)';
+        const strokeColor = isCritical ? 'var(--bbox-critical)' : 'var(--bbox-minor)';
+        const fillColor = isCritical ? 'var(--bbox-critical-fill)' : 'var(--bbox-minor-fill)';
 
         const opacity = isDimmed ? 0.25 : 1.0;
         const strokeWidth = isHighlighted ? 3 : 2;
@@ -122,7 +119,6 @@ export function BoundingBoxOverlay({
         const badgeWidth = labelText.length * charWidth + paddingX * 2;
         const badgeHeight = fontSize + paddingY * 2;
 
-        // Position badge above bbox if room allows, else inside
         const badgeY = ry1 - badgeHeight >= offset_y ? ry1 - badgeHeight : ry1;
 
         return (
@@ -132,12 +128,11 @@ export function BoundingBoxOverlay({
             style={{ opacity }}
             onMouseEnter={() => onHoverAnomaly(idx)}
             onMouseLeave={() => onHoverAnomaly(null)}
-            onClick={(e) => {
-              e.stopPropagation();
+            onClick={(event) => {
+              event.stopPropagation();
               onSelectAnomaly(isSelected ? null : idx);
             }}
           >
-            {/* Vector Rectangle */}
             <rect
               x={rx1}
               y={ry1}
@@ -146,24 +141,22 @@ export function BoundingBoxOverlay({
               fill={fillColor}
               stroke={strokeColor}
               strokeWidth={strokeWidth}
-              rx={2}
+              rx={3}
             />
 
-            {/* Label Background Badge */}
             <rect
               x={rx1}
               y={badgeY}
               width={badgeWidth}
               height={badgeHeight}
               fill={strokeColor}
-              rx={2}
+              rx={3}
             />
 
-            {/* Label Text */}
             <text
               x={rx1 + paddingX}
               y={badgeY + fontSize + paddingY - 1}
-              fill="#09090b"
+              fill="var(--bbox-label-text)"
               fontSize={fontSize}
               fontWeight="bold"
               fontFamily="monospace"

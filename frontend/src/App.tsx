@@ -1,34 +1,44 @@
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { AlertCircle, ScanLine, Keyboard, CheckCircle2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { AlertCircle, Loader2, ScanLine } from 'lucide-react';
 
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
-
+import { Sidebar, type WorkspaceSection } from './components/layout/Sidebar';
+import { Badge } from './components/common/Badge';
+import { Button } from './components/common/Button';
 import { Dropzone } from './components/workspace/Dropzone';
+import { SelectedImageBar } from './components/workspace/SelectedImageBar';
 import { ImageCanvas } from './components/workspace/ImageCanvas';
-import { TelemetryList } from './components/workspace/TelemetryList';
-import { WorkspaceActions } from './components/workspace/WorkspaceActions';
-import { Card } from './components/common/Card';
+import { InspectionGuide } from './components/workspace/InspectionGuide';
+import { ResultsPanel } from './components/workspace/ResultsPanel';
 
 import { useBackendStatus } from './hooks/useBackendStatus';
 import { useAnalysis } from './hooks/useAnalysis';
 import { useWorkspaceState } from './hooks/useWorkspaceState';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { useTheme } from './hooks/useTheme';
+import type { FilePickerHandle } from './lib/file';
 
 export default function App() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>('workspace');
 
-  // Custom Hooks
+  const dropzoneRef = useRef<FilePickerHandle>(null);
+  const fileBarRef = useRef<FilePickerHandle>(null);
+
   const backendStatus = useBackendStatus();
   const analysis = useAnalysis();
   const workspace = useWorkspaceState();
+  const { theme, toggleTheme } = useTheme();
 
-  // Handle file staging & auto-trigger analysis
   const handleFileSelect = (file: File) => {
     setSelectedFile(file);
     workspace.resetWorkspaceState();
+    setActiveSection('workspace');
 
     const reader = new FileReader();
     reader.onloadend = () => {
@@ -36,7 +46,6 @@ export default function App() {
     };
     reader.readAsDataURL(file);
 
-    // Auto-trigger analysis request (POST /api/v1/analyze)
     analysis.analyze(file);
   };
 
@@ -45,189 +54,264 @@ export default function App() {
     setPreviewUrl(null);
     analysis.reset();
     workspace.resetWorkspaceState();
+    setActiveSection('workspace');
+    setMobileSidebarOpen(false);
   };
 
-  // Register hotkeys
+  const handleRetryAnalysis = () => {
+    if (selectedFile) {
+      analysis.analyze(selectedFile);
+    }
+  };
+
+  const handleNavigate = (target: WorkspaceSection) => {
+    setActiveSection(target);
+    setMobileSidebarOpen(false);
+
+    const targetId =
+      target === 'workspace'
+        ? 'inspection-workspace'
+        : target === 'results'
+          ? 'inspection-results'
+          : 'workspace-actions';
+
+    document.getElementById(targetId)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  };
+
   useKeyboardShortcuts({
+    onTriggerUpload: () => {
+      if (analysis.isAnalyzing) return;
+
+      if (dropzoneRef.current) {
+        dropzoneRef.current.open();
+        return;
+      }
+      fileBarRef.current?.open();
+    },
     onResetWorkspace: handleResetWorkspace,
   });
 
   const hasResults = analysis.isSuccess && analysis.data !== null;
   const detections = analysis.data?.details || [];
+  const selectedFileName = selectedFile?.name ?? null;
 
-  const supportedDetections = ['Deframe', 'Dent', 'Hole', 'Minor-Dent', 'Rust'];
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (hasResults) {
+        setActiveSection('results');
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [hasResults]);
 
   return (
-    <div className="min-h-screen bg-[var(--color-surface-base)] text-zinc-100 flex flex-col font-sans antialiased">
-      {/* Top Application Header */}
-      <Header
-        isReady={backendStatus.isReady}
-        statusText={backendStatus.statusText}
-        version={backendStatus.version}
-      />
+    <div className="min-h-screen bg-canvas text-ink">
+      <a
+        href="#inspection-workspace"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-[var(--shadow-popover)]"
+      >
+        Skip to workspace
+      </a>
 
-      {/* Main Inspection Workspace Environment */}
-      <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4 flex flex-col">
-        {/* Workspace Title Toolbar */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-zinc-800 pb-3">
-          <div>
-            <h1 className="text-base font-bold tracking-tight text-zinc-100">
-              Container Inspection Workspace
-            </h1>
-            <p className="text-xs text-zinc-400">
-              Automated structural anomaly localization and vector bounding box telemetry.
-            </p>
-          </div>
+      <div className="flex min-h-screen">
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggleCollapsed={() => setSidebarCollapsed((current) => !current)}
+          mobileOpen={mobileSidebarOpen}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+          isReady={backendStatus.isReady}
+          isChecking={backendStatus.isChecking}
+          statusText={backendStatus.statusText}
+          version={backendStatus.version}
+          statusError={backendStatus.error}
+          onRecheck={backendStatus.recheck}
+          fileName={selectedFileName}
+          fileSize={selectedFile?.size ?? null}
+          hasResults={hasResults}
+          isAnalyzing={analysis.isAnalyzing}
+          activeSection={activeSection}
+          onNavigate={handleNavigate}
+          onNewInspection={handleResetWorkspace}
+        />
 
-          {/* Compact Keyboard Shortcuts Indicator */}
-          <div className="flex items-center gap-2 text-xs font-mono text-zinc-400 bg-zinc-900/80 border border-zinc-800 px-2.5 py-1 rounded-md">
-            <Keyboard className="w-3.5 h-3.5 text-zinc-400" />
-            <div className="flex items-center gap-2 text-[11px]">
-              <span><kbd className="px-1 py-0.5 rounded bg-zinc-800 text-zinc-200 text-[10px]">ESC</kbd> Reset</span>
-              <span className="text-zinc-700">|</span>
-              <span><kbd className="px-1 py-0.5 rounded bg-zinc-800 text-zinc-200 text-[10px]">⌘/Ctrl+Enter</kbd> Stage</span>
-            </div>
-          </div>
-        </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Header
+            onOpenSidebar={() => setMobileSidebarOpen(true)}
+            isReady={backendStatus.isReady}
+            isChecking={backendStatus.isChecking}
+            statusText={backendStatus.statusText}
+            version={backendStatus.version}
+            statusError={backendStatus.error}
+            onRecheck={backendStatus.recheck}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+          />
 
-        {/* Error Alert Banner */}
-        {analysis.isError && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="p-3.5 bg-red-950/50 border border-red-900/60 rounded-md flex items-start justify-between gap-3 text-xs text-red-300 shadow-sm"
-          >
-            <div className="flex items-start gap-3">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-              <div>
-                <h4 className="font-bold text-red-200 uppercase tracking-wider mb-0.5">
-                  Inspection Failed [{analysis.errorCode}]
-                </h4>
-                <p className="opacity-90">{analysis.error}</p>
-              </div>
-            </div>
-            <button
-              onClick={() => selectedFile && analysis.analyze(selectedFile)}
-              className="px-2.5 py-1 bg-red-900/60 hover:bg-red-900 border border-red-800 text-red-100 rounded text-xs font-mono uppercase transition-colors shrink-0 cursor-pointer"
-            >
-              Retry Analysis
-            </button>
-          </motion.div>
-        )}
-
-        {/* 2-Pane Split View Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start flex-1">
-          {/* Left Pane (70% Width): Image Viewport */}
-          <div className="lg:col-span-7 xl:col-span-8">
-            <AnimatePresence mode="wait">
-              {!previewUrl ? (
-                <motion.div
-                  key="dropzone"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                >
-                  <Dropzone
-                    onFileSelect={handleFileSelect}
-                    disabled={analysis.isAnalyzing}
-                    isBackendReady={backendStatus.isReady}
-                  />
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="canvas"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                >
-                  <ImageCanvas
-                    previewUrl={previewUrl}
-                    annotatedBase64={analysis.data?.image_data || null}
-                    detections={detections}
-                    isAnalyzing={analysis.isAnalyzing}
-                    viewMode={workspace.viewMode}
-                    onViewModeChange={workspace.setViewMode}
-                    selectedIndex={workspace.selectedAnomalyIndex}
-                    hoveredIndex={workspace.hoveredAnomalyIndex}
-                    onSelectAnomaly={workspace.selectAnomaly}
-                    onHoverAnomaly={workspace.hoverAnomaly}
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Right Sidebar (30% Width): Telemetry Breakdown */}
-          <div className="lg:col-span-5 xl:col-span-4">
-            {!previewUrl ? (
-              /* Actionable Context Empty State */
-              <Card className="p-6 flex flex-col justify-between min-h-[380px] bg-zinc-900/40 border-zinc-800">
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3 border-b border-zinc-800 pb-3">
-                    <div className="p-2 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-300">
-                      <ScanLine className="w-5 h-5" />
+          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <div className="mx-auto w-full max-w-[1440px] space-y-6">
+              <section id="inspection-workspace" className="scroll-mt-24 space-y-6">
+                <div className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 text-accent">
+                      <ScanLine className="h-4 w-4" />
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.18em]">
+                        Inspection workspace
+                      </span>
                     </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-zinc-100">
-                        No Analysis Yet
-                      </h3>
-                      <p className="text-xs text-zinc-400">
-                        Upload an image to inspect structural damage.
-                      </p>
-                    </div>
+                    <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+                      Container damage inspection
+                    </h1>
+                    <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-muted">
+                      Upload a container image to localize structural anomalies, review confidence
+                      scores, and export inspection telemetry.
+                    </p>
                   </div>
 
-                  {/* Supported Detections List */}
-                  <div className="space-y-2 pt-1">
-                    <span className="text-[11px] font-mono text-zinc-400 uppercase tracking-wider block font-medium">
-                      Supported Defect Classes
-                    </span>
-                    <div className="space-y-1.5">
-                      {supportedDetections.map((cls) => (
-                        <div key={cls} className="flex items-center gap-2 text-xs text-zinc-300">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                          <span>{cls}</span>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="mono">One image at a time</Badge>
+                    {hasResults && analysis.data && (
+                      <Badge variant="online">
+                        {analysis.data.total_issues}{' '}
+                        {analysis.data.total_issues === 1 ? 'issue' : 'issues'}
+                      </Badge>
+                    )}
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-zinc-800/80 text-[11px] font-mono text-zinc-400">
-                  Target Resolution: 416 × 416 (ONNX Opset 20)
-                </div>
-              </Card>
-            ) : (
-              /* Active Telemetry Panel */
-              <div className="space-y-5">
-                {hasResults && analysis.data && (
-                  <>
-                    <TelemetryList
-                      totalIssues={analysis.data.total_issues}
-                      details={detections}
-                      selectedIndex={workspace.selectedAnomalyIndex}
-                      hoveredIndex={workspace.hoveredAnomalyIndex}
-                      activeClassFilter={workspace.activeClassFilter}
-                      onSelectAnomaly={workspace.selectAnomaly}
-                      onHoverAnomaly={workspace.hoverAnomaly}
-                      onFilterClass={workspace.filterByClass}
-                    />
-
-                    <WorkspaceActions
-                      data={analysis.data}
-                      fileName={selectedFile?.name || 'container'}
-                      onReset={handleResetWorkspace}
-                    />
-                  </>
+                {analysis.isError && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="flex flex-col gap-3 rounded-xl border border-danger-border bg-danger-soft p-4 text-sm text-danger sm:flex-row sm:items-start sm:justify-between"
+                  >
+                    <div className="flex items-start gap-3">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <div>
+                        <h2 className="font-semibold">
+                          Inspection failed
+                          {analysis.errorCode ? ` [${analysis.errorCode}]` : ''}
+                        </h2>
+                        <p className="mt-1 text-xs leading-5 opacity-80">{analysis.error}</p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      onClick={handleRetryAnalysis}
+                      disabled={!selectedFile}
+                      className="shrink-0 self-start"
+                    >
+                      Retry analysis
+                    </Button>
+                  </motion.div>
                 )}
-              </div>
-            )}
-          </div>
-        </div>
-      </main>
 
-      {/* System Status Footer */}
-      <Footer />
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start">
+                  <div className="min-w-0">
+                    <AnimatePresence mode="wait">
+                      {previewUrl && selectedFile ? (
+                        <motion.div
+                          key="workspace"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          className="space-y-4"
+                        >
+                          <SelectedImageBar
+                            ref={fileBarRef}
+                            file={selectedFile}
+                            previewUrl={previewUrl}
+                            isAnalyzing={analysis.isAnalyzing}
+                            onFileSelect={handleFileSelect}
+                            onRemove={handleResetWorkspace}
+                          />
+
+                          <ImageCanvas
+                            previewUrl={previewUrl}
+                            annotatedBase64={analysis.data?.image_data || null}
+                            detections={detections}
+                            isAnalyzing={analysis.isAnalyzing}
+                            viewMode={workspace.viewMode}
+                            onViewModeChange={workspace.setViewMode}
+                            selectedIndex={workspace.selectedAnomalyIndex}
+                            hoveredIndex={workspace.hoveredAnomalyIndex}
+                            onSelectAnomaly={workspace.selectAnomaly}
+                            onHoverAnomaly={workspace.hoverAnomaly}
+                          />
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key="dropzone"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                        >
+                          <Dropzone
+                            ref={dropzoneRef}
+                            onFileSelect={handleFileSelect}
+                            disabled={analysis.isAnalyzing}
+                            isBackendReady={backendStatus.isReady}
+                          />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  <div className="min-w-0">
+                    {!previewUrl ? (
+                      <InspectionGuide />
+                    ) : hasResults && analysis.data ? (
+                      <ResultsPanel
+                        data={analysis.data}
+                        fileName={selectedFile?.name || 'container'}
+                        inferenceMs={analysis.durationMs}
+                        selectedIndex={workspace.selectedAnomalyIndex}
+                        hoveredIndex={workspace.hoveredAnomalyIndex}
+                        activeClassFilter={workspace.activeClassFilter}
+                        onSelectAnomaly={workspace.selectAnomaly}
+                        onHoverAnomaly={workspace.hoverAnomaly}
+                        onFilterClass={workspace.filterByClass}
+                        onReset={handleResetWorkspace}
+                      />
+                    ) : analysis.isError ? (
+                      <div className="rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
+                        <div className="flex items-center gap-2 text-sm font-medium text-ink">
+                          <AlertCircle className="h-4 w-4 text-danger" />
+                          Results unavailable
+                        </div>
+                        <p className="mt-2 text-xs leading-5 text-ink-muted">
+                          The image is staged, but analysis did not complete. Retry from the
+                          alert above, or remove the image to start again.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
+                        <div className="flex items-center gap-2 text-sm font-medium text-ink">
+                          <Loader2 className="h-4 w-4 animate-spin text-accent" />
+                          Analyzing image
+                        </div>
+                        <p className="mt-2 text-xs leading-5 text-ink-muted">
+                          Results will appear here as soon as inference completes.
+                        </p>
+                        <div className="mt-4 h-1 overflow-hidden rounded-full bg-surface-sunken">
+                          <div className="h-full w-1/2 animate-pulse rounded-full bg-accent" />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </section>
+            </div>
+          </main>
+
+          <Footer />
+        </div>
+      </div>
     </div>
   );
 }

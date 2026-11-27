@@ -1,6 +1,12 @@
-import React, { useState, useRef } from 'react';
-import { Upload, AlertCircle, Info } from 'lucide-react';
+import { forwardRef, useImperativeHandle, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { AlertCircle, Info, Upload } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import {
+  ACCEPTED_IMAGE_TYPES,
+  MAX_FILE_SIZE_MB,
+  validateImageFile,
+  type FilePickerHandle,
+} from '../../lib/file';
 
 export interface DropzoneProps {
   onFileSelect: (file: File) => void;
@@ -9,47 +15,41 @@ export interface DropzoneProps {
   className?: string;
 }
 
-const MAX_FILE_SIZE_MB = 10;
-const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
-
-export function Dropzone({
-  onFileSelect,
-  disabled = false,
-  isBackendReady = true,
-  className,
-}: DropzoneProps) {
+export const Dropzone = forwardRef<FilePickerHandle, DropzoneProps>(function Dropzone(
+  { onFileSelect, disabled = false, isBackendReady = true, className },
+  ref
+) {
   const [isDragging, setIsDragging] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  useImperativeHandle(
+    ref,
+    () => ({
+      open: () => fileInputRef.current?.click(),
+    }),
+    []
+  );
+
   const validateAndProcess = (file: File) => {
-    setValidationError(null);
+    const error = validateImageFile(file);
+    setValidationError(error);
 
-    if (!file.type.startsWith('image/')) {
-      setValidationError('Invalid format. Accepted types: JPEG, PNG, or WebP.');
-      return;
+    if (!error) {
+      onFileSelect(file);
     }
-
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-      setValidationError(
-        `File size (${sizeMb} MB) exceeds maximum allowed limit of ${MAX_FILE_SIZE_MB} MB.`
-      );
-      return;
-    }
-
-    onFileSelect(file);
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
     if (file) {
       validateAndProcess(file);
     }
+    event.target.value = '';
   };
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
     if (!disabled) setIsDragging(true);
   };
 
@@ -57,19 +57,19 @@ export function Dropzone({
     setIsDragging(false);
   };
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
     setIsDragging(false);
     if (disabled) return;
 
-    const file = e.dataTransfer.files[0];
+    const file = event.dataTransfer.files[0];
     if (file) {
       validateAndProcess(file);
     }
   };
 
   return (
-    <div className={cn('space-y-4', className)}>
+    <div className={cn('space-y-3', className)}>
       <div
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -77,65 +77,81 @@ export function Dropzone({
         onClick={() => !disabled && fileInputRef.current?.click()}
         tabIndex={disabled ? -1 : 0}
         role="button"
-        aria-label="Upload Container Image Dropzone"
-        onKeyDown={(e) => {
-          if ((e.key === 'Enter' || e.key === ' ') && !disabled) {
-            e.preventDefault();
+        aria-label="Upload a container image"
+        aria-disabled={disabled}
+        onKeyDown={(event) => {
+          if ((event.key === 'Enter' || event.key === ' ') && !disabled) {
+            event.preventDefault();
             fileInputRef.current?.click();
           }
         }}
         className={cn(
-          'relative aspect-video rounded-lg border-2 border-dashed transition-all duration-150 flex flex-col items-center justify-center p-8 text-center cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-zinc-400',
+          'group relative flex min-h-[360px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border border-dashed px-6 py-12 text-center transition-colors duration-200 sm:min-h-[440px]',
           isDragging
-            ? 'border-zinc-400 bg-zinc-900/80'
-            : 'border-zinc-800 bg-zinc-900/40 hover:border-zinc-700 hover:bg-zinc-900/60',
-          disabled && 'opacity-50 pointer-events-none cursor-not-allowed'
+            ? 'border-accent bg-accent-soft'
+            : 'border-line-strong bg-surface hover:border-accent hover:bg-surface-raised',
+          disabled && 'pointer-events-none cursor-not-allowed opacity-60'
         )}
       >
         <input
           type="file"
           ref={fileInputRef}
           onChange={handleFileChange}
-          accept="image/jpeg,image/png,image/webp"
+          accept={ACCEPTED_IMAGE_TYPES}
           className="hidden"
           tabIndex={-1}
         />
 
-        {/* Industrial Upload Wireframe Icon */}
-        <div className="w-12 h-12 mb-3 rounded-md bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-300">
-          <Upload className="w-5 h-5" />
+        <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-accent/20 bg-accent-soft text-accent transition-transform duration-200 group-hover:-translate-y-0.5">
+          <Upload className="h-6 w-6" />
         </div>
 
-        <h3 className="text-sm font-semibold text-zinc-100 mb-1">
-          Drop image here <span className="text-zinc-400 font-normal">or</span> <span className="underline underline-offset-2 text-zinc-200">click to browse</span>
-        </h3>
+        <h2 className="text-lg font-semibold tracking-tight text-ink sm:text-xl">
+          Drop a container image here
+        </h2>
+        <p className="mt-2 max-w-sm text-sm leading-6 text-ink-muted">
+          or{' '}
+          <span className="font-medium text-accent underline decoration-accent/40 underline-offset-4">
+            browse files
+          </span>{' '}
+          from your device.
+        </p>
 
-        <div className="flex items-center gap-2.5 text-[11px] font-mono text-zinc-400 uppercase tracking-wider mt-2">
-          <span>JPG</span>
-          <span>•</span>
-          <span>PNG</span>
-          <span>•</span>
-          <span>WEBP</span>
-          <span>•</span>
-          <span>MAX 10MB</span>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          {['JPG', 'PNG', 'WEBP'].map((format) => (
+            <span
+              key={format}
+              className="rounded-full border border-line bg-surface-sunken px-2.5 py-1 font-mono text-[10px] font-medium text-ink-muted"
+            >
+              {format}
+            </span>
+          ))}
+          <span className="rounded-full border border-line bg-surface-sunken px-2.5 py-1 font-mono text-[10px] font-medium text-ink-muted">
+            MAX {MAX_FILE_SIZE_MB} MB
+          </span>
         </div>
+
+        <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-subtle">
+          One image at a time · analyzed automatically
+        </p>
       </div>
 
       {!isBackendReady && (
-        <div className="p-3 bg-amber-950/30 border border-amber-900/40 rounded-md flex items-start gap-2.5 text-xs text-amber-300">
-          <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-warning-border bg-warning-soft p-3 text-xs text-warning">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            Backend initializing. Initial request may take 15-30s if process is waking up from sleep.
+            Backend initializing. The first request may take 15–30 seconds if the service is
+            waking from sleep.
           </span>
         </div>
       )}
 
       {validationError && (
-        <div className="p-3 bg-red-950/40 border border-red-900/50 rounded-md flex items-start gap-2.5 text-xs text-red-300">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-400" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-soft p-3 text-xs text-danger">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{validationError}</span>
         </div>
       )}
     </div>
   );
-}
+});
