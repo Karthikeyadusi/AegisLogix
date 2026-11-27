@@ -72,9 +72,7 @@ export function Sidebar({
     ? 'bg-warning animate-pulse'
     : isReady
       ? 'bg-success'
-      : statusError
-        ? 'bg-danger'
-        : 'bg-warning';
+      : 'bg-warning';
 
   return (
     <>

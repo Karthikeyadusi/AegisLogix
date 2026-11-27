@@ -31,9 +31,7 @@ export function Header({
     ? 'bg-warning animate-pulse'
     : isReady
       ? 'bg-success'
-      : statusError
-        ? 'bg-danger'
-        : 'bg-warning';
+      : 'bg-warning';
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-canvas/85 backdrop-blur-xl">

@@ -31,6 +31,7 @@ export default function App() {
   const fileBarRef = useRef<FilePickerHandle>(null);
 
   const backendStatus = useBackendStatus();
+  const markBackendReady = backendStatus.markReady;
   const analysis = useAnalysis();
   const workspace = useWorkspaceState();
   const { theme, toggleTheme } = useTheme();
@@ -107,6 +108,12 @@ export default function App() {
 
     return () => window.clearTimeout(timer);
   }, [hasResults]);
+
+  useEffect(() => {
+    if (analysis.isSuccess) {
+      markBackendReady();
+    }
+  }, [analysis.isSuccess, markBackendReady]);
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
