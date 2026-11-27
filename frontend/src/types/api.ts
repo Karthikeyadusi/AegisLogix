@@ -33,5 +33,5 @@ export interface ApiErrorDetail {
 }
 
 export interface ApiErrorResponse {
-  error: ApiErrorDetail;
+  error: ApiErrorDetail | string;
 }

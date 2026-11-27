@@ -55,7 +55,7 @@ export default function App() {
   const hasResults = analysis.isSuccess && analysis.data !== null;
   const detections = analysis.data?.details || [];
 
-  const supportedDetections = ['Dent', 'Hole', 'Rust', 'Crack', 'Deframe'];
+  const supportedDetections = ['Deframe', 'Dent', 'Hole', 'Minor-Dent', 'Rust'];
 
   return (
     <div className="min-h-screen bg-[var(--color-surface-base)] text-zinc-100 flex flex-col font-sans antialiased">

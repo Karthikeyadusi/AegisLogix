@@ -30,6 +30,9 @@ export async function apiRequest<T>(
         .catch(() => null)) as ApiErrorResponse | null;
 
       if (errorJson && errorJson.error) {
+        if (typeof errorJson.error === 'string') {
+          throw new ApiError('HTTP_ERROR', errorJson.error);
+        }
         throw new ApiError(errorJson.error.code, errorJson.error.detail);
       }
 

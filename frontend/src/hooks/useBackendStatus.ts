@@ -10,7 +10,7 @@ export interface BackendStatusState {
 }
 
 /**
- * Custom React hook that checks backend readiness ONCE on component mount.
+ * Custom React hook that checks backend health ONCE on component mount.
  * Does NOT perform background polling. Provides an explicit recheck method.
  */
 export function useBackendStatus() {
@@ -23,14 +23,9 @@ export function useBackendStatus() {
   });
 
   const checkStatus = useCallback(async () => {
-    setStatus((prev) => ({ ...prev, isChecking: true, error: null }));
     try {
-      const [health, readiness] = await Promise.all([
-        inspectionApi.getHealth(),
-        inspectionApi.getReadiness(),
-      ]);
-
-      const ready = readiness.model_loaded && readiness.status === 'ready';
+      const health = await inspectionApi.getHealth();
+      const ready = health.status === 'ok' || health.status === 'healthy';
 
       setStatus({
         isChecking: false,
@@ -53,7 +48,11 @@ export function useBackendStatus() {
   }, []);
 
   useEffect(() => {
-    checkStatus();
+    const timer = setTimeout(() => {
+      void checkStatus();
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [checkStatus]);
 
   return {
